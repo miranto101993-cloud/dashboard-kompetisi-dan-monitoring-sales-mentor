@@ -82,7 +82,7 @@ function model(){
  const dbm={};DB.forEach(d=>dbm[d[0]]=d);
  const ag={};
  rows.forEach(r=>{const[dt,rc,q,a,ins,src,id,nm]=r;if(!id)return;const o=ag[id]=ag[id]||{id,nm,P:{}};
-  for(const k of ['M',wk(+dt.slice(8))]){const p=o.P[k]=o.P[k]||{a:0,inv:new Set(),pv:0,pq:0,pj:0,pji:new Set(),wa:0,wai:new Set(),it:0,dys:new Set()};
+  for(const k of ['M',wk(+dt.slice(8)),'d'+(+dt.slice(8))]){const p=o.P[k]=o.P[k]||{a:0,inv:new Set(),pv:0,pq:0,pj:0,pji:new Set(),wa:0,wai:new Set(),it:0,dys:new Set()};
    p.a+=a;p.inv.add(rc);p.it++;p.dys.add(dt);if(ins){p.pv+=a;p.pq+=q}if(src==2){p.pj+=a;p.pji.add(rc)}if(src==1){p.wa+=a;p.wai.add(rc)}}});
  const bz=z=>{const b=BUD[z];return b?b[mi]||0:0};
  const list=Object.values(ag).filter(o=>!EXC.includes(o.id)).map(o=>{const d=dbm[o.id]||[o.id,o.nm,'-','-','-',''];o.zone=d[2];o.kri=d[3];o.tl=d[5]||'';o.name=d[1]||o.nm;o.bm=bz(d[2]);return o});
@@ -90,7 +90,7 @@ function model(){
  const dbBud=DB.filter(d=>d[5]&&!EXC.includes(d[0])).reduce((a,d)=>a+bz(d[2]),0);
  M={ym,mi,y,dim,lastD,weeks,list,tot,dbBud,mon:MON[mi]};
 }
-function per(k){return k==='M'?{b:f=>f.bm*M.lastD/M.dim,bf:f=>f.bm,days:M.lastD,lab:'MTD'}:{b:f=>f.bm*M.weeks[k].days/M.dim*(M.weeks[k].el/M.weeks[k].days),bf:f=>f.bm*M.weeks[k].days/M.dim,days:M.weeks[k].el||1,lab:'W'+(+k+1)}}
+function per(k){if(String(k)[0]==='d')return{b:f=>f.bm/M.dim,bf:f=>f.bm/M.dim,days:1,lab:'Hari'};return k==='M'?{b:f=>f.bm*M.lastD/M.dim,bf:f=>f.bm,days:M.lastD,lab:'MTD'}:{b:f=>f.bm*M.weeks[k].days/M.dim*(M.weeks[k].el/M.weeks[k].days),bf:f=>f.bm*M.weeks[k].days/M.dim,days:M.weeks[k].el||1,lab:'W'+(+k+1)}}
 function stat(o,k){const p=o.P[k]||{a:0,inv:new Set(),pv:0,pq:0,pj:0,pji:new Set(),wa:0,wai:new Set(),it:0,dys:new Set()};const c=per(k),b=c.b(o),ach=b>0?p.a/b:NaN;
  return{p,b,bf:c.bf(o),ach,inv:p.inv.size,pji:p.pji.size,wai:p.wai.size,ipd:p.inv.size/c.days,ipi:p.inv.size?p.it/p.inv.size:0}}
 function tlRank(k){const m={};M.list.filter(o=>o.tl&&o.bm>0).forEach(o=>{const s=stat(o,k),pt=band(isFinite(s.ach)?s.ach:0),t=m[o.tl]=m[o.tl]||{tl:o.tl,n:0,pt:0,a:0,b:0,bd:[0,0,0,0,0,0]};t.n++;t.pt+=pt;t.a+=s.p.a;t.b+=s.b;t.bd[bidx(pt)]++});
@@ -104,6 +104,11 @@ function draw(){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle(
  $('pp').value=[...$('pp').options].some(o=>o.value===cur)?cur:'M';
  $('pinfo').textContent='Budget harian = budget bulan ÷ '+M.dim+' hari; budget periode = budget harian × hari berjalan';document.querySelector('main').style.maxWidth=tab===1?'none':'1280px';[tl,sp,rp,pd,flyer][tab]()}
 $('pp').onchange=draw;
+let DAY=0;
+function dayRows(dd){const D=tlRank('d'+dd),Mm=tlRank('M'),dm={};D.forEach(t=>dm[t.tl]=t);return Mm.map((t,i)=>({rank:i+1,tl:t.tl,n:t.n,achD:dm[t.tl]?dm[t.tl].ach:0,ptD:dm[t.tl]?dm[t.tl].pt:-5,achM:t.ach,ptM:t.pt}))}
+function shareCard(){const dd=(DAY&&DAY<=M.lastD)?DAY:M.lastD,dr=dayRows(dd),pc=p=>`<b class='${p>=0?'pos':'neg'}'>${p>0?'+':''}${p}</b>`,ac=a=>`<span class='tag ${a>=1?'g':a>=.75?'y':'r'}'>${P(a)}</span>`;
+return `<div class='card' id='shr' style='margin-bottom:12px'><div style='display:flex;align-items:center;gap:12px;flex-wrap:wrap'><img src='${LOGO}' style='height:42px;background:#fff;border-radius:8px;padding:3px 8px;border:1px solid var(--bd)'><div><b style='font-size:19px'>Poin TL Mentor</b><div class='mu'>Poin hari ${dd} ${M.mon} ${M.y} &amp; akumulasi MTD s/d ${M.lastD} ${M.mon}</div></div><span class='noshot' style='margin-left:auto'>Tanggal: <select id='dsel'>${Array.from({length:M.lastD},(_,i)=>M.lastD-i).map(d=>`<option value='${d}' ${d===dd?'selected':''}>${d} ${M.mon}</option>`).join('')}</select> <button class='tab on' id='shbtn'>📤 Bagikan JPG</button></span></div><div class='tw' style='margin-top:10px'><table><thead><tr><th>#</th><th class='l'>TL Mentor</th><th>Ach Hari ${dd}</th><th>Poin Hari</th><th>Ach MTD</th><th>Poin MTD</th></tr></thead><tbody>${dr.map(r=>`<tr><td>${r.rank}</td><td class='l'><b>${r.tl}</b></td><td>${ac(r.achD)}</td><td>${pc(r.ptD)}</td><td>${ac(r.achM)}</td><td>${pc(r.ptM)}</td></tr>`).join('')}</tbody></table></div><div class='note'>Poin dari achievement TL (total actual tim ÷ budget proporsional): ≥100% +4 · 95–100% +2 · 85–95% −1 · 75–85% −2 · 50–75% −3 · &lt;50% −5. Urutan berdasarkan poin MTD.</div></div>`}
+function bindShare(){const dd=(DAY&&DAY<=M.lastD)?DAY:M.lastD;$('dsel').onchange=e=>{DAY=+e.target.value;tl()};$('shbtn').onclick=()=>shot($('shr'),'Poin_TL_'+M.ym+'-'+String(dd).padStart(2,'0')+'.jpg',{nohd:1,fix:c=>c.querySelectorAll('.noshot').forEach(x=>x.style.display='none')})}
 function tl(){const k=$('pp').value,rk=tlRank(k),sb=storeBud(),sa=M.tot,ach=sb?sa/sb:0,ok=ach>=1;
  const win=rk[0],low=rk[rk.length-1],mx=Math.max(...rk.map(t=>Math.abs(t.sc)),1);
  $('t0').innerHTML=`<div class="grid">
@@ -113,11 +118,11 @@ function tl(){const k=$('pp').value,rk=tlRank(k),sb=storeBud(),sa=M.tot,ach=sb?s
  <div>Budget toko: <input type="number" id="sbi" value="${sb}" style="width:150px"></div></div>
  <div class="card"><div class="k">Dasar poin TL Mentor</div><div><b>Achievement TL</b> = total actual tim ÷ total budget tim (pro-rata periode), lalu dikonversi ke poin. Poin sama → diurutkan dari ach tertinggi.</div>
  <div class="note">Poin: ≥100% +4 · 95–100% +2 · 85–95% −1 · 75–85% −2 · 50–75% −3 · &lt;50% −5. Basis ach = budget pro-rata periode.</div></div></div>
- <div class="card"><b>Ranking TL Mentor</b> <span class="mu">(${per(k).lab})</span>${rk.map((t,i)=>`<div class="rk"><div class="no">${i+1}</div><div><b class="tln" data-t="${t.tl}" title="Klik untuk ringkasan" style="cursor:pointer;text-decoration:underline dotted">${t.tl} 🔍</b> <span class="mu">· ${t.n} salper · ach ${P(t.ach)} · ${R(t.a)}</span>
+ ${shareCard()}<div class="card"><b>Ranking TL Mentor</b> <span class="mu">(${per(k).lab})</span>${rk.map((t,i)=>`<div class="rk"><div class="no">${i+1}</div><div><b class="tln" data-t="${t.tl}" title="Klik untuk ringkasan" style="cursor:pointer;text-decoration:underline dotted">${t.tl} 🔍</b> <span class="mu">· ${t.n} salper · ach ${P(t.ach)} · ${R(t.a)}</span>
  <div class="track">${t.bd.map((c,j)=>c?`<i title="${c} salper" style="width:${c/t.n*100}%;background:${bcol[j]}"></i>`:'').join('')}</div></div>
  <div class="pt ${t.sc>=0?'pos':'neg'}">${t.pt>0?'+':''}${t.pt}</div></div>`).join('')}
  <div class="note">Warna bar: hijau ≥100% → merah tua &lt;50% (sebaran ach salper di bawah TL). Hanya salper aktif (ada transaksi) di bulan ini.</div></div>`;
- $('t0').querySelectorAll('.tln').forEach(e=>e.onclick=()=>tlModal(e.dataset.t,k,rk));
+ bindShare();$('t0').querySelectorAll('.tln').forEach(e=>e.onclick=()=>tlModal(e.dataset.t,k,rk));
  $('sbi').onchange=e=>{store[M.ym]=+e.target.value;LS.s('m10store',store);tl()}}
 function mtdMin(){return Math.ceil(3*M.lastD/7)}
 function tlModal(name,k,rk){const t=rk.find(x=>x.tl===name),pos=rk.indexOf(t)+1,wk=k==='M'?Math.max(...M.weeks.filter(w=>w.el>0).map(w=>w.n-1)):+k,W=M.weeks[wk],minInv=k==='M'?mtdMin():(Math.ceil(3*W.el/7)),EL=k==='M'?'MTD':'W'+W.n;
@@ -162,7 +167,7 @@ const num=s=>parseFloat(String(s||'0').replace(/,/g,''))||0;
 $('fS').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const tx=await f.text(),ln=tx.split(/\r?\n/),h=ln.findIndex(l=>l.startsWith('Receipt Date')),H=ln[h].split(';'),c=n=>H.indexOf(n),out=[];
  for(let i=h+1;i<ln.length;i++){const x=ln[i].split(';');if(!x[c('Receipt No')])continue;const d=x[0].slice(0,8).split('/');
  out.push([`20${d[2]}-${d[1]}-${d[0]}`,x[c('Receipt No')],num(x[c('Quantity')]),num(x[c('Amount Exclude Sales')]),x[c('Function')]==='INSURANCE'?1:0,x[c('Source Type Name')]==='WhatsApp'?1:x[c('Source Type Name')]==='Sales Project'?2:0,x[c('Salesperson ID')],x[c('Salesperson Name')]])}
- const mo=[...new Set(out.map(r=>r[0].slice(0,7)))];S=S.filter(r=>!mo.includes(r[0].slice(0,7))).concat(out);model();draw();msg('✔ '+N(out.length)+' baris dimuat · data s/d '+M.lastD+' '+M.mon+' '+M.y)}catch(er){msg('Gagal baca CSV')}};
+ S=out;model();draw();msg('✔ Data sales lama diganti · '+N(out.length)+' baris · data s/d '+M.lastD+' '+M.mon+' '+M.y)}catch(er){msg('Gagal baca CSV')}};
 $('fD').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const wb=XLSX.read(await f.arrayBuffer()),g=n=>XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames.find(s=>s.toUpperCase().includes(n))],{header:1,defval:''});
  DB=g('DATABASE').slice(1).filter(r=>r[0]).map(r=>r.slice(0,6).map(x=>String(x).trim()));
  const b=g('BUDGET'),hi=b.findIndex(r=>r[0]==='Zona');BUD={};b.slice(hi+1).filter(r=>r[0]).forEach(r=>BUD[String(r[0]).trim()]=r.slice(1,13).map(Number));
@@ -175,7 +180,7 @@ $('ex').onclick=async()=>{const k=$('pp').value,wk=k==='M'?Math.max(...M.weeks.f
  const tlr=(kk)=>tlRank(kk).map((t,i)=>({Rank:i+1,'TL Mentor':t.tl,'Jml Salper':t.n,Poin:t.pt,Budget:Math.round(t.b),Actual:Math.round(t.a),Achieve:+t.ach.toFixed(4)}));
  const sal=M.list.map(o=>{const s=stat(o,k),w=stat(o,k),t=w.pji+w.wai;return{Salper:o.name,Zona:o.zone,'TL Mentor':o.tl,'Budget Week':Math.round(stat(o,wk).bf),'Budget Periode':Math.round(s.b),'Budget Bulan':Math.round(s.bf*(k==='M'?1:1)),Actual:Math.round(s.p.a),Achieve:+(s.ach||0).toFixed(4),Poin:o.bm>0?band(isFinite(s.ach)?s.ach:0):'','Proteksi Value':Math.round(s.p.pv),'Proteksi Qty':s.p.pq,'Project Value':Math.round(s.p.pj),'Project Inv':s.pji,'WA Value':Math.round(s.p.wa),'WA Inv':s.wai,'Inv/Hari':+s.ipd.toFixed(2),'Item/Inv':+s.ipi.toFixed(2),['Inv P+WA '+(k==='M'?'MTD':'W'+W.n)]:t,Evaluasi:o.bm>0?(t>=minInv?'OK':'KURANG'):'-',...(o.bm>0&&t<minInv?(()=>{const pu=PUN[M.ym+'|'+(k==='M'?'MTD':W.n)+'|'+o.id]||{};return{Punishment:'Cari project sampai stage Visit','Target Project':pu.t??(minInv-t),'Realisasi Project':pu.r||0,'Status Realisasi':pu.s||'Belum','Validasi TL/DSM':pu.v||'Belum divalidasi'}})():{Punishment:''})}});
  const wb=XLSX.utils.book_new(),add=(n,d)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d),n);
- add('TL Mentor '+per(k).lab,tlr(k));M.weeks.filter(w=>w.el>0).forEach(w=>add('TL W'+w.n,tlr(w.n-1)));add('Sales Person',sal);
+ add('TL Mentor '+per(k).lab,tlr(k));add('Poin TL Harian',dayRows((DAY&&DAY<=M.lastD)?DAY:M.lastD).map(r=>({Rank:r.rank,'TL Mentor':r.tl,Tanggal:((DAY&&DAY<=M.lastD)?DAY:M.lastD)+' '+M.mon,'Ach Hari':+r.achD.toFixed(4),'Poin Hari':r.ptD,'Ach MTD':+r.achM.toFixed(4),'Poin MTD':r.ptM})));M.weeks.filter(w=>w.el>0).forEach(w=>add('TL W'+w.n,tlr(w.n-1)));add('Sales Person',sal);
  const rr=notes[M.ym+'|'+W.n+'|report']||[];add('Report W'+W.n,[{Evaluasi:rr[0]||'',Kendala:rr[1]||'','Tindak lanjut':rr[2]||''}]);
  const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
  try{await sv(`Dashboard_Salper_M10_${M.ym}.xlsx`,new Uint8Array(buf));msg('✔ Export siap')}catch(er){msg('Export tidak tersedia di tampilan ini')}};
@@ -183,7 +188,7 @@ const LOGO0='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD//gA7Q1JFQVRPUjog
 let PH={},LOGO=LS.g('m10logo','')||LOGO0,FT='win',CUR='';
 const fmt=a=>(a/1e6).toFixed(1).replace('.',',')+' Jt',nm=s=>String(s).split(' ').filter(Boolean).join(' ').toUpperCase();
 async function sv(f,data){let d=null;try{d=window.claude?await claude.use('downloads'):null}catch(e){}if(d){await d.save({filename:f,data});return}const b=data instanceof Blob?data:new Blob([data]),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f;document.body.appendChild(a);a.click();a.remove()}
-async function shot(el,name,o){o=o||{};msg('Membuat gambar…');try{const w=o.w||Math.max(el.scrollWidth,...[...el.querySelectorAll('table')].map(t=>t.scrollWidth+40));const cv=await html2canvas(el,{backgroundColor:o.bg||getComputedStyle(document.body).backgroundColor,scale:o.scale||(w>2200?1:2),useCORS:true,windowWidth:w,width:o.w,onclone:(d,c)=>{if(!o.w){c.style.width=w+'px';c.style.padding='18px';c.style.maxWidth='none';c.querySelectorAll('.tw').forEach(x=>x.style.overflow='visible');const h=d.createElement('div');h.style.cssText='font:700 24px Carlito,Calibri,sans-serif;color:#f26b21;margin-bottom:12px';h.textContent='MITRA10 YOGYAKARTA · '+(o.t||TN[tab].split('_').join(' '))+' · '+$('pp').selectedOptions[0].text.split(' (')[0]+' · '+M.mon+' '+M.y;c.prepend(h)}if(o.fix)o.fix(c)}});const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92));await sv(name,b);msg('✔ JPG siap dibagikan')}catch(e){msg('Gagal membuat JPG')}}
+async function shot(el,name,o){o=o||{};msg('Membuat gambar…');try{const w=o.w||Math.max(el.scrollWidth,...[...el.querySelectorAll('table')].map(t=>t.scrollWidth+40));const cv=await html2canvas(el,{backgroundColor:o.bg||getComputedStyle(document.body).backgroundColor,scale:o.scale||(w>2200?1:2),useCORS:true,windowWidth:w,width:o.w,onclone:(d,c)=>{if(!o.w){c.style.width=w+'px';c.style.padding='18px';c.style.maxWidth='none';c.querySelectorAll('.tw').forEach(x=>x.style.overflow='visible');const h=d.createElement('div');h.style.cssText='font:700 24px Carlito,Calibri,sans-serif;color:#f26b21;margin-bottom:12px';h.textContent='MITRA10 YOGYAKARTA · '+(o.t||TN[tab].split('_').join(' '))+' · '+$('pp').selectedOptions[0].text.split(' (')[0]+' · '+M.mon+' '+M.y;if(!o.nohd)c.prepend(h)}if(o.fix)o.fix(c)}});const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92));await sv(name,b);msg('✔ JPG siap dibagikan')}catch(e){msg('Gagal membuat JPG')}}
 const dlFlyer=()=>shot($('flyer'),'Flyer_'+FT+'_'+M.ym+'.jpg',{w:1240,scale:1,bg:'#ffffff',fix:c=>{c.style.transform='none'}});
 $('jp').onclick=()=>tab===4?dlFlyer():shot($('t'+tab),'Mitra10_'+TN[tab]+'_'+$('pp').value+'_'+M.ym+'.jpg');
 function flyer(){const k=$('pp').value,rk=tlRank(k),lab=$('pp').selectedOptions[0].text.split(' (')[0],mon=M.mon+' '+M.y,s=Math.min(1,(window.innerWidth-40)/1240);
