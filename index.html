@@ -53,7 +53,7 @@ textarea{width:100%;min-height:70px}.hide{display:none}
 <label class="btn">⬆ Sales CSV<input type="file" id="fS" accept=".csv,.txt" hidden></label>
 <label class="btn">⬆ Database TL &amp; Budget<input type="file" id="fD" accept=".ods,.xlsx,.xls" hidden></label>
 <label class="btn">⬆ PDCA<input type="file" id="fP" accept=".xlsx,.xls,.ods" hidden></label>
-<button class="btn pri" id="jp">📷 Export JPG halaman ini</button><button class="btn pri" id="ex">⬇ Export Excel</button><span id="msg" style="font-size:12px"></span></div></header>
+<button class="btn pri" id="jp">📷 Export JPG halaman ini</button><button class="btn pri" id="ex">⬇ Export Excel</button><button class="btn" id="pin">🔑 PIN Admin</button><span id="srv" title="Klik untuk cek ulang server" style="font-size:12px;padding:4px 10px;border-radius:12px;background:rgba(255,255,255,.2);cursor:pointer">☁ Memeriksa server…</span><span id="msg" style="font-size:12px"></span></div></header>
 <main>
 <div class="tabs" id="tabs"></div>
 <div class="ctl">Periode: <select id="pp"></select><span id="pinfo"></span></div>
@@ -214,8 +214,16 @@ $('t4').querySelectorAll('.ph').forEach(e=>e.onclick=()=>{CUR=e.dataset.k;$('phf
 const rd=(f,cb)=>{if(!f)return;const r=new FileReader();r.onload=()=>cb(r.result);r.readAsDataURL(f)};
 const fit=(u,cb)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),m=Math.min(im.width,im.height);c.width=c.height=900;c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,900,900);cb(c.toDataURL('image/jpeg',.92))};im.src=u};
 $('phf').onchange=e=>rd(e.target.files[0],u=>fit(u,v=>{PH[CUR]=v;flyer()}));$('lgf').onchange=e=>rd(e.target.files[0],u=>{LOGO=u;LS.s('m10logo',u);flyer()})}
-async function saveSrv(p){let pin=LS.g('m10pin','');if(!pin){pin=prompt('Masukkan PIN admin untuk menyimpan data ke server (Batal = hanya tampil di layar ini):')||'';if(!pin)return}
-try{const r=await fetch('/api/data',{method:'POST',headers:{'content-type':'application/json','x-pin':pin},body:JSON.stringify(p)}),j=await r.json().catch(()=>({}));if(r.ok){LS.s('m10pin',pin);msg('✔ Tersimpan untuk semua pengguna · data lama sudah diganti')}else{LS.s('m10pin','');msg('Gagal simpan: '+(j.error||r.status))}}catch(e){msg('Gagal simpan ke server')}}
-fetch('/api/data',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.rows&&d.rows.length){S=d.rows;DB=d.db||[];BUD=d.bud||{};PD=d.pdca||[];model();draw();if(d.updated)msg('Data server: '+new Date(d.updated).toLocaleString('id-ID'))}}).catch(()=>{});
-model();draw();
+function cacheData(){LS.s('m10cache',{rows:S,db:DB,bud:BUD,pdca:PD})}
+function setSrv(ok,tx){const e=$('srv');e.textContent=(ok?'☁ ':'⚠ ')+tx;e.style.background=ok?'rgba(22,163,74,.6)':'rgba(220,38,38,.75)'}
+async function api(method,body){const r=await fetch('/api/data',{method,cache:'no-store',headers:{'content-type':'application/json','x-pin':LS.g('m10pin','')},body:body?JSON.stringify(body):undefined}),tx=await r.text();let d=null;try{d=JSON.parse(tx)}catch(e){}return{r,d}}
+async function saveSrv(p){cacheData();let pin=LS.g('m10pin','');if(!pin){pin=(prompt('Masukkan PIN admin untuk menyimpan data ke server:')||'').trim();if(!pin){setSrv(false,'Belum disimpan ke server (PIN kosong) · data hanya di perangkat ini');return}LS.s('m10pin',pin)}
+try{const{r,d}=await api('POST',p);if(r.ok&&d&&d.ok){setSrv(true,'Tersimpan di server · '+new Date(d.updated).toLocaleString('id-ID'));msg('✔ Tersimpan untuk semua pengguna · data lama diganti')}else{if(r.status===401)LS.s('m10pin','');setSrv(false,'Gagal simpan ke server: '+((d&&d.error)||('HTTP '+r.status+' · fungsi server belum aktif')))}}catch(e){setSrv(false,'Gagal simpan: server tidak terjangkau')}}
+async function syncLoad(){setSrv(true,'Memeriksa server…');try{const{r,d}=await api('GET');if(!r.ok||!d||!Array.isArray(d.rows)){setSrv(false,'Server belum aktif (HTTP '+r.status+') · cek folder netlify/functions/data.mjs & ADMIN_PIN');return}
+if(d.rows.length){S=d.rows;DB=d.db||[];BUD=d.bud||{};PD=d.pdca||[];cacheData();model();draw();setSrv(true,'Data server · diperbarui '+(d.updated?new Date(d.updated).toLocaleString('id-ID'):'-'))}
+else if(S.length){if(LS.g('m10pin',''))saveSrv({rows:S,db:DB,bud:BUD,pdca:PD});else setSrv(false,'Server masih kosong · upload data dengan PIN admin agar tersimpan untuk semua perangkat')}
+else setSrv(true,'Server tersambung · belum ada data')}catch(e){setSrv(false,'Server tidak terjangkau')}}
+$('srv').onclick=syncLoad;$('pin').onclick=()=>{const v=prompt('PIN admin (untuk menyimpan data ke server):',LS.g('m10pin',''));if(v!==null){LS.s('m10pin',v.trim());msg('PIN disimpan di perangkat ini')}};
+(()=>{const c=LS.g('m10cache',null);if(c&&c.rows&&c.rows.length){S=c.rows;DB=c.db||[];BUD=c.bud||{};PD=c.pdca||[]}})();
+model();draw();syncLoad();
 </script></body></html>
