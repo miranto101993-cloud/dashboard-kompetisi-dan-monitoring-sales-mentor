@@ -1,7 +1,5 @@
-[[headers]]
-  for = "/data.json"
-  [headers.values]
-    Cache-Control = "no-cache"
+[build]
+  publish = "."
 
 [[headers]]
   for = "/index.html"
